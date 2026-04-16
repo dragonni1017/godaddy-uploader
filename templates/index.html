@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GoDaddy Product Upload Tool</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f3; color: #1a1a1a; font-size: 14px; line-height: 1.5; }
+
+  .header { background: #fff; border-bottom: 1px solid #e5e5e5; padding: 14px 24px; display: flex; align-items: center; gap: 12px; }
+  .stepper { display: flex; background: #fff; border-bottom: 1px solid #e5e5e5; padding: 0 24px; overflow-x: auto; }
+  .step { padding: 14px 20px; font-size: 12px; font-weight: 500; color: #aaa; cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.15s; white-space: nowrap; }
+  .step.active { color: #1a1a1a; border-bottom-color: #1a1a1a; }
+  .step.done { color: #1D9E75; }
+
+  .main { max-width: 960px; margin: 0 auto; padding: 24px; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .card { background: #fff; border: 1px solid #e5e5e5; border-radius: 10px; padding: 20px; margin-bottom: 16px; }
+  .card-title { font-size: 14px; font-weight: 600; margin-bottom: 14px; }
+
+  label { font-size: 12px; color: #666; display: block; margin-bottom: 4px; }
+  input[type=text], input[type=date] {
+    width: 100%; padding: 8px 10px; border: 1px solid #ddd; border-radius: 6px;
+    font-size: 13px; font-family: inherit; background: #fff; color: #1a1a1a;
+  }
+  input:focus { outline: none; border-color: #999; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .form-group { margin-bottom: 12px; }
+
+  .btn { padding: 9px 18px; border-radius: 7px; font-size: 13px; font-weight: 500; cursor: pointer; border: 1px solid #ddd; background: #fff; color: #1a1a1a; transition: background 0.1s; }
+  .btn:hover { background: #f0f0ee; }
+  .btn-primary { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+  .btn-primary:hover { background: #333; }
+  .btn-green { background: #1D9E75; color: #fff; border-color: #1D9E75; }
+  .btn-green:hover { background: #178a65; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; pointer-events: none; }
+
+  .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 500; }
+  .badge-draft { background: #FEF3C7; color: #92400E; }
+  .badge-ok   { background: #D1FAE5; color: #065F46; }
+  .badge-gray { background: #f0f0ee; color: #555; }
+
+  /* Email list */
+  .email-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f0f0ee; }
+  .email-row:last-child { border-bottom: none; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; background: #e8e8e5; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 13px; color: #555; flex-shrink: 0; }
+  .email-info { flex: 1; min-width: 0; }
+  .email-subject { font-weight: 500; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .email-meta { font-size: 11px; color: #888; }
+
+  /* Image grid */
+  .img-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+
+  .img-card {
+    border: 2px solid #e5e5e5;
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    position: relative;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: border-color 0.15s;
+  }
+  .img-card:hover { border-color: #aaa; }
+  .img-card.selected { border-color: #1D9E75; }
+
+  .img-card * { pointer-events: none; }
+
+  .img-thumb { width: 100%; height: 110px; object-fit: cover; display: block; background: #f5f5f3; }
+  .img-placeholder { width: 100%; height: 110px; background: #f5f5f3; display: flex; align-items: center; justify-content: center; color: #bbb; font-size: 11px; }
+  .img-label { padding: 6px 8px; background: #fff; }
+  .img-name { font-size: 11px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .img-sub  { font-size: 10px; color: #888; }
+
+  .img-check {
+    position: absolute; top: 6px; right: 6px;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: #1D9E75;
+    display: none;
+    align-items: center; justify-content: center;
+  }
+  .img-card.selected .img-check { display: flex; }
+  .img-check svg { width: 12px; height: 12px; }
+
+  /* Extraction */
+  .progress-wrap { height: 6px; background: #f0f0ee; border-radius: 3px; margin: 10px 0 16px; overflow: hidden; }
+  .progress-bar  { height: 100%; background: #1D9E75; border-radius: 3px; transition: width 0.4s ease; }
+  .ext-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #f5f5f3; }
+  .ext-thumb { width: 38px; height: 38px; border-radius: 6px; object-fit: cover; background: #f5f5f3; flex-shrink: 0; }
+  .ext-name { flex: 1; font-size: 13px; }
+  .s-wait { color: #aaa; font-size: 12px; }
+  .s-proc { color: #D97706; font-size: 12px; }
+  .s-done { color: #1D9E75; font-size: 12px; font-weight: 500; }
+  .s-err  { color: #DC2626; font-size: 12px; }
+
+  /* Review table */
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead th { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e5e5e5; font-weight: 500; color: #666; white-space: nowrap; }
+  tbody td { padding: 8px 10px; border-bottom: 1px solid #f5f5f3; vertical-align: top; }
+  tbody tr:hover td { background: #fafaf8; }
+  .tbl-input { font-size: 12px; padding: 4px 6px; border: 1px solid #e5e5e5; border-radius: 5px; width: 100%; font-family: inherit; background: #fff; color: #1a1a1a; }
+  .tbl-input:focus { outline: none; border-color: #999; }
+  .thumb-sm { width: 36px; height: 36px; border-radius: 5px; object-fit: cover; background: #f5f5f3; display: block; }
+
+  /* Stats */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+  .stat-card { background: #f5f5f3; border-radius: 8px; padding: 14px 16px; }
+  .stat-label { font-size: 11px; color: #888; margin-bottom: 4px; }
+  .stat-value { font-size: 22px; font-weight: 600; }
+
+  .info-banner { background: #f0fdf4; border-left: 3px solid #1D9E75; border-radius: 0 8px 8px 0; padding: 10px 14px; font-size: 13px; color: #555; margin-bottom: 14px; }
+
+  .spinner { display: inline-block; width: 13px; height: 13px; border: 2px solid #ddd; border-top-color: #555; border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: middle; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .empty { text-align: center; padding: 40px 0; color: #aaa; font-size: 13px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div style="flex:1;">
+    <div style="font-weight:600;font-size:15px;">GoDaddy Product Upload</div>
+    <div style="font-size:11px;color:#888;">Scan emails → select images → extract labels → export draft CSV</div>
+  </div>
+  <div style="font-size:12px;color:#aaa;" id="authStatus">Checking...</div>
+</div>
+
+<div class="stepper">
+  <div class="step active" id="tab0" onclick="goTo(0)">1. Connect Gmail</div>
+  <div class="step" id="tab1" onclick="goTo(1)">2. Scan emails</div>
+  <div class="step" id="tab2" onclick="goTo(2)">3. Select images</div>
+  <div class="step" id="tab3" onclick="goTo(3)">4. Extract data</div>
+  <div class="step" id="tab4" onclick="goTo(4)">5. Review &amp; export</div>
+</div>
+
+<div class="main">
+
+  <!-- Step 1: Connect Gmail -->
+  <div class="panel active" id="panel0">
+    <div class="card">
+      <div class="card-title">Connect your Gmail account</div>
+      <p style="font-size:13px;color:#666;margin-bottom:16px;">
+        Read-only Gmail access — this app can never send, delete, or modify any email.
+      </p>
+      <div style="border:1px solid #e5e5e5;border-radius:8px;padding:14px;display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+        <div style="width:38px;height:38px;border-radius:50%;background:#FEF3C7;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;color:#92400E;">G</div>
+        <div style="flex:1;">
+          <div style="font-weight:500;font-size:13px;">Gmail</div>
+          <div style="font-size:12px;color:#888;">Scan inbox for product label images</div>
+        </div>
+        <span class="badge badge-gray" id="connectBadge">Not connected</span>
+      </div>
+      <div class="info-banner">
+        Prices are <strong>never read, written, or exported</strong> by this tool.
+        All products export as <strong>Draft</strong> with blank price fields — you set prices in GoDaddy.
+      </div>
+      <button class="btn btn-primary" id="connectBtn" onclick="connectGmail()" style="width:100%;">Connect Gmail →</button>
+    </div>
+  </div>
+
+  <!-- Step 2: Scan emails -->
+  <div class="panel" id="panel1">
+    <div class="card">
+      <div class="card-title">Filter emails to scan</div>
+      <div class="row2">
+        <div class="form-group">
+          <label>From date</label>
+          <input type="date" id="dateFrom">
+        </div>
+        <div class="form-group">
+          <label>To date</label>
+          <input type="date" id="dateTo">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>From (sender email — leave blank for all)</label>
+        <input type="text" id="senderFilter" placeholder="e.g. sarah@company.com">
+      </div>
+      <div class="form-group">
+        <label>Subject contains (optional)</label>
+        <input type="text" id="subjectFilter" placeholder="e.g. product, scan, new item...">
+      </div>
+      <button class="btn btn-primary" id="scanBtn" onclick="scanGmail()" style="width:100%;">Scan inbox</button>
+    </div>
+
+    <div class="card" id="emailResults" style="display:none;">
+      <div class="card-title">Emails found with images</div>
+      <div id="emailList"></div>
+      <div class="actions">
+        <button class="btn btn-primary" onclick="goTo(2)">Browse images →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 3: Select images -->
+  <div class="panel" id="panel2">
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <div class="card-title" style="margin:0;">Select images to process</div>
+        <span style="font-size:12px;color:#888;" id="selCount">0 selected</span>
+      </div>
+      <p style="font-size:12px;color:#888;margin-bottom:12px;">
+        Click to select product label or tag photos. Click again to deselect. Skip anything that is not a product label.
+      </p>
+      <div style="display:flex;gap:8px;margin-bottom:14px;">
+        <button class="btn" onclick="selectAll(true)">Select all</button>
+        <button class="btn" onclick="selectAll(false)">Clear all</button>
+      </div>
+      <div class="img-grid" id="imageGrid"></div>
+      <div class="actions">
+        <button class="btn btn-primary" id="extractBtn" onclick="goTo(3)" disabled>Extract selected →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 4: Extract data -->
+  <div class="panel" id="panel3">
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+        <div class="card-title" style="margin:0;">AI extracting product data</div>
+        <span style="font-size:12px;color:#888;" id="extCounter">0 / 0</span>
+      </div>
+      <div class="progress-wrap"><div class="progress-bar" id="progressBar" style="width:0%"></div></div>
+      <p style="font-size:12px;color:#888;margin-bottom:14px;">
+        Claude reads each label image and extracts title, SKU, barcode, measurements, pieces per case, and description.
+      </p>
+      <div id="extList"></div>
+      <div class="actions" id="toReviewActions" style="display:none;">
+        <button class="btn btn-green" onclick="goTo(4)">Review products →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 5: Review & export -->
+  <div class="panel" id="panel4">
+    <div class="stats">
+      <div class="stat-card">
+        <div class="stat-label">Products</div>
+        <div class="stat-value" id="statCount">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Status</div>
+        <div class="stat-value" style="font-size:14px;padding-top:6px;"><span class="badge badge-draft">Draft — not live</span></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Prices</div>
+        <div class="stat-value" style="font-size:12px;color:#888;padding-top:6px;">Blank — set in GoDaddy</div>
+      </div>
+    </div>
+
+    <div id="dupWarning" style="display:none;background:#FEF3C7;border-left:3px solid #F59E0B;border-radius:0 8px 8px 0;padding:10px 14px;font-size:13px;color:#92400E;margin-bottom:12px;"></div>
+
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <div class="card-title" style="margin:0;">Review &amp; correct extracted data</div>
+        <span style="font-size:11px;color:#aaa;">Click any field to edit</span>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Image</th>
+              <th>Title</th>
+              <th>SKU</th>
+              <th>Barcode / UPC</th>
+              <th>Measurements</th>
+              <th>Pcs / case</th>
+              <th>Description</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="reviewBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="info-banner">
+      All products will import as <strong>Draft</strong> — not visible to customers until you publish them.
+      Price columns are intentionally blank — add prices in your GoDaddy dashboard after import.
+    </div>
+
+    <div class="actions">
+      <button class="btn" onclick="goTo(1)">← Process more images</button>
+      <button class="btn btn-green" onclick="exportCSV()">Download GoDaddy CSV</button>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+let allImages = [];
+let selectedIndices = new Set();
+let products = [];
+let extractionOrder = []; // tracks order images were sent for extraction
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+function goTo(step) {
+  document.querySelectorAll('.panel').forEach((p, i) => p.classList.toggle('active', i === step));
+  document.querySelectorAll('.step').forEach((t, i) => {
+    t.classList.remove('active', 'done');
+    if (i === step) t.classList.add('active');
+    if (i < step) t.classList.add('done');
+  });
+  if (step === 3) startExtraction();
+  if (step === 4) buildReview();
+}
+
+// ── API helper ────────────────────────────────────────────────────────────────
+async function api(path, opts = {}) {
+  const r = await fetch(path, {
+    headers: { 'Content-Type': 'application/json' },
+    ...opts,
+  });
+  if (!r.ok) {
+    const e = await r.json().catch(() => ({ error: r.statusText }));
+    throw new Error(e.error || r.statusText);
+  }
+  return r.json();
+}
+
+// ── Step 1: Auth ──────────────────────────────────────────────────────────────
+async function checkAuth() {
+  try {
+    const { connected } = await api('/auth/status');
+    if (connected) setConnected();
+  } catch (e) {}
+}
+
+function setConnected() {
+  document.getElementById('authStatus').textContent = '● Gmail connected';
+  document.getElementById('authStatus').style.color = '#1D9E75';
+  document.getElementById('connectBadge').textContent = 'Connected';
+  document.getElementById('connectBadge').className = 'badge badge-ok';
+  document.getElementById('connectBtn').textContent = 'Gmail connected ✓';
+  document.getElementById('connectBtn').disabled = true;
+}
+
+async function connectGmail() {
+  try {
+    const { auth_url, error } = await api('/auth/start');
+    if (error) { alert(error); return; }
+    window.open(auth_url, '_blank', 'width=500,height=650');
+    document.getElementById('connectBtn').innerHTML = '<span class="spinner"></span>Waiting for authorization...';
+    document.getElementById('connectBtn').disabled = true;
+    const poll = setInterval(async () => {
+      const { connected } = await api('/auth/status');
+      if (connected) {
+        clearInterval(poll);
+        setConnected();
+        setTimeout(() => goTo(1), 400);
+      }
+    }, 1500);
+  } catch (e) { alert(e.message); }
+}
+
+// ── Step 2: Scan ──────────────────────────────────────────────────────────────
+async function scanGmail() {
+  const btn = document.getElementById('scanBtn');
+  btn.innerHTML = '<span class="spinner"></span>Scanning...';
+  btn.disabled = true;
+  try {
+    const data = await api('/gmail/scan', {
+      method: 'POST',
+      body: JSON.stringify({
+        date_from: document.getElementById('dateFrom').value,
+        date_to: document.getElementById('dateTo').value,
+        sender: document.getElementById('senderFilter').value,
+        subject_kw: document.getElementById('subjectFilter').value,
+      }),
+    });
+
+    allImages = data.images;
+    selectedIndices.clear();
+
+    const list = document.getElementById('emailList');
+    if (data.emails.length === 0) {
+      list.innerHTML = '<div class="empty">No emails with images found. Try widening the date range.</div>';
+    } else {
+      list.innerHTML = data.emails.map(e => `
+        <div class="email-row">
+          <div class="avatar">${(e.sender[0] || '?').toUpperCase()}</div>
+          <div class="email-info">
+            <div class="email-subject">${esc(e.subject)}</div>
+            <div class="email-meta">${esc(e.sender)} &middot; ${esc(e.date)}</div>
+          </div>
+          <span class="badge badge-gray">${e.image_count} image${e.image_count !== 1 ? 's' : ''}</span>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('emailResults').style.display = 'block';
+    buildImageGrid();
+  } catch (e) {
+    alert('Scan failed: ' + e.message);
+  } finally {
+    btn.textContent = 'Scan inbox';
+    btn.disabled = false;
+  }
+}
+
+// ── Step 3: Image grid ────────────────────────────────────────────────────────
+function buildImageGrid() {
+  const grid = document.getElementById('imageGrid');
+  if (allImages.length === 0) {
+    grid.innerHTML = '<div class="empty">No images found in these emails.</div>';
+    updateSelCount();
+    return;
+  }
+
+  // Build cards as HTML string — all child elements have pointer-events:none
+  // so only the card div receives the click, preventing double-fire bugs
+  grid.innerHTML = allImages.map((img, i) => `
+    <div class="img-card" id="imgcard${i}" onclick="toggleImg(${i})">
+      <img class="img-thumb"
+           src="/images/thumbnail/${i}"
+           alt="${esc(img.filename)}"
+           onerror="this.style.display='none'">
+      <div class="img-label">
+        <div class="img-name">${esc(img.filename)}</div>
+        <div class="img-sub">${esc(img.sender.split('@')[0])} &middot; ${img.size_kb} KB</div>
+      </div>
+      <div class="img-check">
+        <svg viewBox="0 0 12 12" fill="none">
+          <polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2.5"
+                    stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    </div>
+  `).join('');
+
+  updateSelCount();
+}
+
+function toggleImg(i) {
+  if (selectedIndices.has(i)) {
+    selectedIndices.delete(i);
+    document.getElementById('imgcard' + i).classList.remove('selected');
+  } else {
+    selectedIndices.add(i);
+    document.getElementById('imgcard' + i).classList.add('selected');
+  }
+  updateSelCount();
+}
+
+function selectAll(select) {
+  allImages.forEach((_, i) => {
+    const card = document.getElementById('imgcard' + i);
+    if (!card) return;
+    if (select) {
+      selectedIndices.add(i);
+      card.classList.add('selected');
+    } else {
+      selectedIndices.delete(i);
+      card.classList.remove('selected');
+    }
+  });
+  updateSelCount();
+}
+
+function updateSelCount() {
+  const n = selectedIndices.size;
+  document.getElementById('selCount').textContent = n + ' selected';
+  document.getElementById('extractBtn').disabled = n === 0;
+}
+
+// ── Step 4: Extraction ────────────────────────────────────────────────────────
+async function startExtraction() {
+  // Save selection to server
+  await api('/images/select', {
+    method: 'POST',
+    body: JSON.stringify({ indices: Array.from(selectedIndices) }),
+  });
+
+  extractionOrder = Array.from(selectedIndices);
+  const total = extractionOrder.length;
+  const extList = document.getElementById('extList');
+
+  document.getElementById('extCounter').textContent = `0 / ${total}`;
+  document.getElementById('progressBar').style.width = '0%';
+  document.getElementById('toReviewActions').style.display = 'none';
+
+  extList.innerHTML = extractionOrder.map((imgIdx, i) => {
+    const img = allImages[imgIdx];
+    return `
+      <div class="ext-row">
+        <img class="ext-thumb" src="/images/thumbnail/${imgIdx}" onerror="this.style.background='#f5f5f3'">
+        <div class="ext-name">${esc(img.filename)}</div>
+        <div id="extstatus${i}" class="s-wait">Waiting...</div>
+      </div>`;
+  }).join('');
+
+  products = [];
+  for (let i = 0; i < total; i++) {
+    const st = document.getElementById(`extstatus${i}`);
+    st.className = 's-proc';
+    st.textContent = 'Reading label...';
+    try {
+      const result = await api('/extract/start', {
+        method: 'POST',
+        body: JSON.stringify({ index: extractionOrder[i] }),
+      });
+      const p = result.product;
+      products.push(p);
+      st.className = 's-done';
+      st.textContent = '✓ ' + (p.title || 'extracted');
+    } catch (e) {
+      products.push({ title: '', barcode: '', measurements: '', pcs_per_case: '', description: '' });
+      st.className = 's-err';
+      st.textContent = '✗ error — check terminal';
+    }
+    const done = i + 1;
+    document.getElementById('extCounter').textContent = `${done} / ${total}`;
+    document.getElementById('progressBar').style.width = Math.round((done / total) * 100) + '%';
+  }
+
+  document.getElementById('toReviewActions').style.display = 'flex';
+}
+
+// ── Step 5: Review & export ───────────────────────────────────────────────────
+
+function removeProduct(i) {
+  // Remove the product at index i from the array and re-render the table
+  products.splice(i, 1);
+  extractionOrder.splice(i, 1);
+  buildReview();
+}
+
+function buildReview() {
+  // Flag duplicate barcodes before rendering
+  const barcodeCounts = {};
+  products.forEach(p => {
+    const b = (p.barcode || '').trim();
+    if (b) barcodeCounts[b] = (barcodeCounts[b] || 0) + 1;
+  });
+
+  // Show warning banner if any duplicates found
+  const dupBarcodes = Object.entries(barcodeCounts).filter(([, c]) => c > 1).map(([b]) => b);
+  const banner = document.getElementById('dupWarning');
+  if (dupBarcodes.length > 0) {
+    banner.textContent = 'Duplicate barcodes detected: ' + dupBarcodes.join(', ') + ' — these will be removed automatically on export, keeping the first occurrence only.';
+    banner.style.display = 'block';
+  } else {
+    banner.style.display = 'none';
+  }
+
+  // Update the product count stat
+  document.getElementById('statCount').textContent = products.length;
+
+  const tbody = document.getElementById('reviewBody');
+  tbody.innerHTML = products.map((p, i) => {
+    const imgIdx = extractionOrder[i];
+    const barcode = (p.barcode || '').trim();
+    const isDup = barcode && barcodeCounts[barcode] > 1;
+    const dupStyle = isDup ? 'background:#FEF3C7;' : '';
+    return `
+      <tr style="${dupStyle}">
+        <td><img class="thumb-sm" src="/images/thumbnail/${imgIdx != null ? imgIdx : 0}" onerror="this.style.background='#f5f5f3'"></td>
+        <td><input class="tbl-input" value="${esc(p.title)}" onchange="products[${i}].title=this.value" style="min-width:140px;"></td>
+        <td><input class="tbl-input" value="${esc(p.sku||'')}" onchange="products[${i}].sku=this.value" style="min-width:90px;"></td>
+        <td><input class="tbl-input" value="${esc(p.barcode)}" onchange="products[${i}].barcode=this.value;buildReview();" style="min-width:110px;${isDup?'border-color:#F59E0B;':''}">${isDup ? '<div style="font-size:10px;color:#92400E;margin-top:2px;">duplicate</div>' : ''}</td>
+        <td><input class="tbl-input" value="${esc(p.measurements)}" onchange="products[${i}].measurements=this.value" style="min-width:100px;"></td>
+        <td><input class="tbl-input" value="${esc(p.pcs_per_case)}" onchange="products[${i}].pcs_per_case=this.value" style="min-width:50px;"></td>
+        <td><input class="tbl-input" value="${esc(p.description)}" onchange="products[${i}].description=this.value" style="min-width:180px;"></td>
+        <td><span class="badge badge-draft">Draft</span></td>
+        <td>
+          <button onclick="removeProduct(${i})"
+            style="background:none;border:1px solid #fca5a5;border-radius:6px;color:#DC2626;font-size:12px;padding:4px 10px;cursor:pointer;"
+            onmouseover="this.style.background='#FEE2E2'" onmouseout="this.style.background='none'">
+            Remove
+          </button>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+async function exportCSV() {
+  // Pass image_indices alongside products so the server can save the right images
+  const resp = await fetch('/export/csv', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ products, image_indices: extractionOrder }),
+  });
+  const blob = await resp.blob();
+  const cd = resp.headers.get('Content-Disposition') || '';
+  const match = cd.match(/filename="?([^"]+)"?/);
+  const filename = match ? match[1] : 'godaddy_products.csv';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  // Let the user know images were saved locally
+  setTimeout(() => alert('CSV downloaded!\n\nProduct images have been saved to a folder next to app.py — check your terminal for the exact folder name. Upload them manually to each product in GoDaddy after importing the CSV.'), 300);
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function esc(str) {
+  return (str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+const today = new Date();
+const weekAgo = new Date(Date.now() - 7 * 86400000);
+document.getElementById('dateTo').value = today.toISOString().split('T')[0];
+document.getElementById('dateFrom').value = weekAgo.toISOString().split('T')[0];
+checkAuth();
+</script>
+</body>
+</html>
